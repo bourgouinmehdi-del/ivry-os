@@ -28,6 +28,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +80,8 @@ fun HomeScreen(
         // ZONE 1 — identité et heure, posées dans le ciel
         IvryHeader(weather.value, online, { onSection(Section.SETTINGS) })
         val alerts = remember(weather.value, forecast.value, velib.value, metro.value, rer.value) {
-            buildAlerts(weather.value, forecast.value, velib.value, metro.value, rer.value)
+            // Les alertes ne portent que sur la station Vélib' principale (Oeillets).
+            buildAlerts(weather.value, forecast.value, velib.value?.firstOrNull(), metro.value, rer.value)
         }
         if (alerts.isNotEmpty()) AlertsRow(alerts, Modifier.padding(top = 6.dp))
         val update by vm.update.collectAsStateWithLifecycle()
@@ -472,15 +478,38 @@ private fun RerRow(code: String, color: Color, d: Departure, now: Long) {
     }
 }
 
+/**
+ * Jusqu'à 3 stations Vélib' : la première (celle des Oeillets, par défaut) reste affichée en
+ * permanence ; flèche droite/gauche de la télécommande, quand le module est sélectionné, fait
+ * défiler les autres. On revient automatiquement à la première dès que le module perd le focus.
+ */
 @Composable
-private fun VelibPanel(live: Live<Velib>, modifier: Modifier, onClick: () -> Unit) {
+private fun VelibPanel(live: Live<List<Velib>>, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     val now = rememberTick(15_000)
-    Plate(modifier.fillMaxHeight(), shape = CutCornerShape(bottomEnd = 26.dp), onClick = onClick) {
+    val stations = live.value ?: emptyList()
+    var index by remember { mutableStateOf(0) }
+    LaunchedEffect(stations.size) { if (index >= stations.size) index = 0 }
+    val km = modifier.onKeyEvent { e ->
+        if (e.type == KeyEventType.KeyDown && stations.size > 1) {
+            when (e.key) {
+                Key.DirectionRight -> { index = (index + 1) % stations.size; true }
+                Key.DirectionLeft -> { index = (index - 1 + stations.size) % stations.size; true }
+                else -> false
+            }
+        } else false
+    }
+    Plate(km.fillMaxHeight(), shape = CutCornerShape(bottomEnd = 26.dp), onClick = onClick) { f ->
+        LaunchedEffect(f) { if (!f) index = 0 }
         TerraceMark(bottom = false)
         Column(Modifier.fillMaxSize().padding(12.dp)) {
-            PanelLabel("Vélib'", p.nature)
-            val v = live.value
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PanelLabel("Vélib'", p.nature, Modifier.weight(1f))
+                if (stations.size > 1) {
+                    Text("${index + 1}/${stations.size}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = p.textDim)
+                }
+            }
+            val v = stations.getOrNull(index)
             if (v == null) {
                 Spacer(Modifier.height(6.dp))
                 Text(live.error ?: "Chargement…", fontSize = 12.sp, color = p.textDim)

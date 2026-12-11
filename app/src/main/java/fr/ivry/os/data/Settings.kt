@@ -44,6 +44,8 @@ data class Prefs(
     val rerLineRef: String = "STIF:Line::C01727:",
     val rerFilter: String = RER_NORD,
     val velibCode: String = "42021",
+    val velibCode2: String = "",
+    val velibCode3: String = "",
     val newsUrl: String = News.DEFAULT_URL,
     val icalUrl: String = "",
     val metroWalk: Int = 5,
@@ -71,6 +73,8 @@ object Keys {
     val rerLine = stringPreferencesKey("rer_line")
     val rerFilter = stringPreferencesKey("rer_filter")
     val velibCode = stringPreferencesKey("velib_code")
+    val velibCode2 = stringPreferencesKey("velib_code2")
+    val velibCode3 = stringPreferencesKey("velib_code3")
     val newsUrl = stringPreferencesKey("news_url")
     val icalUrl = stringPreferencesKey("ical_url")
     val metroWalk = intPreferencesKey("metro_walk")
@@ -181,6 +185,8 @@ class SettingsRepo(context: Context) {
         rerLineRef = this[Keys.rerLine] ?: "STIF:Line::C01727:",
         rerFilter = this[Keys.rerFilter] ?: RER_NORD,
         velibCode = this[Keys.velibCode] ?: "42021",
+        velibCode2 = this[Keys.velibCode2] ?: "",
+        velibCode3 = this[Keys.velibCode3] ?: "",
         newsUrl = this[Keys.newsUrl]?.takeIf { it.isNotBlank() } ?: News.DEFAULT_URL,
         icalUrl = this[Keys.icalUrl] ?: "",
         metroWalk = this[Keys.metroWalk] ?: 5,

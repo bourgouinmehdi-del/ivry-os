@@ -168,29 +168,32 @@ private fun TransitDetail(live: Live<Transit>) {
 }
 
 @Composable
-private fun VelibDetail(live: Live<Velib>) {
+private fun VelibDetail(live: Live<List<Velib>>) {
     val p = LocalPalette.current
     val now = rememberTick(10_000)
-    val v = live.value
+    val stations = live.value ?: emptyList()
     Freshness(live, now)
     Spacer(Modifier.height(10.dp))
-    if (v == null) {
+    if (stations.isEmpty()) {
         Text(live.error ?: "Chargement…", fontSize = 14.sp, color = p.textDim)
         return
     }
-    Text(v.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
-    Text("Station n° ${v.code} · identifiée dans les données officielles", fontSize = 12.sp, color = p.textDim)
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-        BigNumber(v.mechanical, "vélos mécaniques")
-        BigNumber(v.ebike, "vélos électriques")
-        BigNumber(v.docks, "bornettes libres")
-    }
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tag(if (v.installed) "INSTALLÉE" else "NON INSTALLÉE", if (v.installed) p.nature else p.warn)
-        Tag(if (v.renting) "LOCATION OUVERTE" else "LOCATION FERMÉE", if (v.renting) p.nature else p.warn)
-        Tag(if (v.returning) "RETOUR OUVERT" else "RETOUR FERMÉ", if (v.returning) p.nature else p.warn)
+    stations.forEachIndexed { i, v ->
+        if (i > 0) Spacer(Modifier.height(20.dp))
+        Text(v.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
+        Text("Station n° ${v.code} · identifiée dans les données officielles", fontSize = 12.sp, color = p.textDim)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+            BigNumber(v.mechanical, "vélos mécaniques")
+            BigNumber(v.ebike, "vélos électriques")
+            BigNumber(v.docks, "bornettes libres")
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tag(if (v.installed) "INSTALLÉE" else "NON INSTALLÉE", if (v.installed) p.nature else p.warn)
+            Tag(if (v.renting) "LOCATION OUVERTE" else "LOCATION FERMÉE", if (v.renting) p.nature else p.warn)
+            Tag(if (v.returning) "RETOUR OUVERT" else "RETOUR FERMÉ", if (v.returning) p.nature else p.warn)
+        }
     }
 }
 

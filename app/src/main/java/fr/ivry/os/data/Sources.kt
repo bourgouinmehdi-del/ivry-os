@@ -225,6 +225,12 @@ object Sources {
         )
     }
 
+    /** txt = tableau JSON de {"code","name","status"}, une entrée par station suivie. */
+    fun parseVelibList(txt: String): List<Velib> {
+        val arr = JSONArray(txt)
+        return (0 until arr.length()).map { parseVelib(arr.getJSONObject(it).toString()) }
+    }
+
     /** Les champs SIRI Lite peuvent être une chaîne, un objet {value} ou un tableau d'objets {value}. */
     private fun JSONObject.valueOf(key: String): String? {
         val a = optJSONArray(key)

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.SocketTimeoutException
@@ -36,7 +37,7 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
     val forecast = MutableStateFlow(Live<Forecast>(staleAfterMs = 90 * MIN))
     val metro = MutableStateFlow(Live<Transit>(staleAfterMs = 3 * MIN))
     val rer = MutableStateFlow(Live<Transit>(staleAfterMs = 3 * MIN))
-    val velib = MutableStateFlow(Live<Velib>(staleAfterMs = 4 * MIN))
+    val velib = MutableStateFlow(Live<List<Velib>>(staleAfterMs = 4 * MIN))
     val news = MutableStateFlow(Live<List<String>>(staleAfterMs = 90 * MIN))
     val agenda = MutableStateFlow(Live<List<AgendaEvent>>(staleAfterMs = 6 * 60 * MIN))
     val online = MutableStateFlow(true)
@@ -45,8 +46,9 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
     private val foreground = MutableStateFlow(false)
     private val refreshSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     @Volatile private var lastInteraction = System.currentTimeMillis()
-    @Volatile private var velibStation: Pair<String, String>? = null
-    @Volatile private var velibStationCode: String? = null
+    /** code Vélib' -> (station_id, nom), résolu une fois puis réutilisé tant que les codes ne changent pas. */
+    @Volatile private var velibStations: List<Triple<String, String, String>>? = null
+    @Volatile private var velibStationsKey: String? = null
     private var started = false
 
     fun start() {
@@ -61,7 +63,7 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
         // au ralenti pour les horaires, 60 s / 3 min pour les messages trafic, qui bougent moins).
         transitLoop("metro7", metro, { it.metroStopRef }, { it.metroLineRef }, { it.metroFilter })
         transitLoop("rerC", rer, { it.rerStopRef }, { it.rerLineRef }, { it.rerFilter })
-        loop("velib", 60 * SEC, velib, { fetchVelib(it) }) { t, _ -> Sources.parseVelib(t) }
+        loop("velib", 60 * SEC, velib, { fetchVelibList(it) }) { t, _ -> Sources.parseVelibList(t) }
         loop("news", 10 * MIN, news, { p ->
             News.toJson(News.parse(Http.get(p.newsUrl, mapOf("Accept" to "application/rss+xml, application/xml, text/xml"))))
         }) { t, _ -> News.fromJson(t) }
@@ -81,7 +83,7 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
         scope.launch {
             settings.prefs
                 .map { listOf(it.proxyUrl, it.proxyToken, it.metroStopRef, it.metroLineRef, it.metroFilter,
-                    it.rerStopRef, it.rerLineRef, it.rerFilter, it.velibCode, it.newsUrl, it.icalUrl) }
+                    it.rerStopRef, it.rerLineRef, it.rerFilter, it.velibCode, it.velibCode2, it.velibCode3, it.newsUrl, it.icalUrl) }
                 .distinctUntilChanged().drop(1)
                 .collect { refreshNow() }
         }
@@ -252,18 +254,30 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
         }
     }
 
-    private suspend fun fetchVelib(p: Prefs): String {
-        val code = p.velibCode.trim()
-        if (velibStation == null || velibStationCode != code) {
+    /**
+     * Jusqu'à 3 stations Vélib' (principale + 2 à consulter en les faisant défiler). Les deux flux
+     * officiels (info stations + statut) sont des jeux de données complets, pas un appel par
+     * station : suivre plusieurs stations ne coûte donc rien de plus en requêtes.
+     */
+    private suspend fun fetchVelibList(p: Prefs): String {
+        val codes = listOf(p.velibCode, p.velibCode2, p.velibCode3).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (codes.isEmpty()) throw IllegalStateException("Station Vélib' non configurée")
+        val key = codes.joinToString(",")
+        if (velibStations == null || velibStationsKey != key) {
             val info = Http.get(Sources.VELIB_INFO)
-            velibStation = Sources.findVelibStation(info, code)
-                ?: throw IllegalStateException("Station $code absente des données officielles")
-            velibStationCode = code
+            val resolved = codes.mapNotNull { code -> Sources.findVelibStation(info, code)?.let { (id, name) -> Triple(code, id, name) } }
+            if (resolved.isEmpty()) throw IllegalStateException("Stations Vélib' absentes des données officielles")
+            velibStations = resolved
+            velibStationsKey = key
         }
-        val (id, name) = velibStation!!
-        val status = Sources.findVelibStatus(Http.get(Sources.VELIB_STATUS), id)
-            ?: throw IllegalStateException("Statut indisponible pour la station $code")
-        return JSONObject().put("code", code).put("name", name).put("status", status).toString()
+        val statusTxt = Http.get(Sources.VELIB_STATUS)
+        val arr = JSONArray()
+        for ((code, id, name) in velibStations!!) {
+            val status = Sources.findVelibStatus(statusTxt, id) ?: continue
+            arr.put(JSONObject().put("code", code).put("name", name).put("status", status))
+        }
+        if (arr.length() == 0) throw IllegalStateException("Statut Vélib' indisponible")
+        return arr.toString()
     }
 
     private fun watchNetwork() {

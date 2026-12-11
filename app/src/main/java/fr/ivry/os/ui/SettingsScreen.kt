@@ -120,13 +120,20 @@ fun SettingsScreen(vm: MainViewModel, prefs: Prefs) {
         TextRow("Agenda (adresse secrète iCal)", if (prefs.icalUrl.isBlank()) "" else "Configuré", "À renseigner") {
             editing = TextSetting("Agenda (adresse secrète iCal)", prefs.icalUrl, Keys.icalUrl)
         }
-        TextRow("Vélib' · code station", prefs.velibCode, "À renseigner") {
-            editing = TextSetting("Vélib' · code station", prefs.velibCode, Keys.velibCode)
+        TextRow("Vélib' · code station principale", prefs.velibCode, "À renseigner") {
+            editing = TextSetting("Vélib' · code station principale", prefs.velibCode, Keys.velibCode)
+        }
+        TextRow("Vélib' · 2e station (flèche droite)", prefs.velibCode2, "Aucune") {
+            editing = TextSetting("Vélib' · 2e station", prefs.velibCode2, Keys.velibCode2)
+        }
+        TextRow("Vélib' · 3e station (flèche droite)", prefs.velibCode3, "Aucune") {
+            editing = TextSetting("Vélib' · 3e station", prefs.velibCode3, Keys.velibCode3)
         }
         Text(
-            velib.value?.let { "Station vérifiée dans les données officielles : ${it.name} (n° ${it.code})" }
+            velib.value?.takeIf { it.isNotEmpty() }
+                ?.let { l -> "Stations vérifiées : " + l.joinToString(" · ") { "${it.name} (n° ${it.code})" } }
                 ?: velib.error?.let { "Vérification Vélib' : $it" } ?: "Vérification Vélib' en cours…",
-            fontSize = 12.sp, color = if (velib.value != null) p.nature else p.textDim,
+            fontSize = 12.sp, color = if (!velib.value.isNullOrEmpty()) p.nature else p.textDim,
         )
         ActionButton("Actualiser toutes les données", Icons.Default.Refresh) { vm.engine.refreshNow() }
 
