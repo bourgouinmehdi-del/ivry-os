@@ -377,7 +377,7 @@ private fun MetroFooter(t: Transit?, live: Live<Transit>, p: Palette) {
         return
     }
     val (txt, warn) = when {
-        !t.messagesAvailable -> "Info trafic indisponible" to false
+        !t.messagesAvailable -> (t.messagesError?.let { "Info trafic : $it" } ?: "Info trafic indisponible") to false
         t.messages.isEmpty() -> "Aucune perturbation signalée" to false
         else -> t.messages.first() to true
     }
@@ -441,7 +441,7 @@ private fun RerBoard(
                 }
                 if (t != null) {
                     val (txt, warn) = when {
-                        !t.messagesAvailable -> "Info trafic indisponible" to false
+                        !t.messagesAvailable -> (t.messagesError?.let { "Info trafic : $it" } ?: "Info trafic indisponible") to false
                         t.messages.isEmpty() -> "Aucune perturbation signalée" to false
                         else -> t.messages.first() to true
                     }

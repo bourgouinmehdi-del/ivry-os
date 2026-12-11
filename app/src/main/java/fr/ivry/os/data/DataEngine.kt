@@ -239,13 +239,18 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
                         cache.write(gmKey, text)
                         val messages = Sources.parseMessages(text)
                         val cur = target.value.value
-                        if (cur != null) target.value = target.value.copy(value = cur.copy(messages = messages, messagesAvailable = true))
+                        if (cur != null) target.value = target.value.copy(
+                            value = cur.copy(messages = messages, messagesAvailable = true, messagesError = null),
+                        )
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        // Les horaires restent affichés même si les messages trafic échouent.
+                        // Les horaires restent affichés même si les messages trafic échouent ; on garde
+                        // la raison précise (au lieu d'un "indisponible" muet) pour pouvoir diagnostiquer.
                         val cur = target.value.value
-                        if (cur != null) target.value = target.value.copy(value = cur.copy(messagesAvailable = false))
+                        if (cur != null) target.value = target.value.copy(
+                            value = cur.copy(messagesAvailable = false, messagesError = describe(e)),
+                        )
                     }
                 }
                 val wait = if (idle.value) 3 * MIN else 60 * SEC

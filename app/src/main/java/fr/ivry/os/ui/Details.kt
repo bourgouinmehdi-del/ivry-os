@@ -157,7 +157,11 @@ private fun TransitDetail(live: Live<Transit>) {
     PanelLabel("Information trafic", p.warn)
     Spacer(Modifier.height(6.dp))
     when {
-        !t.messagesAvailable -> Text("Informations trafic indisponibles pour le moment.", fontSize = 13.sp, color = p.textDim)
+        !t.messagesAvailable -> Text(
+            t.messagesError?.let { "Informations trafic indisponibles pour le moment : $it" }
+                ?: "Informations trafic indisponibles pour le moment.",
+            fontSize = 13.sp, color = p.textDim,
+        )
         t.messages.isEmpty() -> Text("Aucune perturbation signalée par Île-de-France Mobilités.", fontSize = 13.sp, color = p.nature)
         else -> t.messages.forEach { m ->
             Plate(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {

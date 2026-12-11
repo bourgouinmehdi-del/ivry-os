@@ -46,6 +46,8 @@ data class Transit(
     val departures: List<Departure>,
     val messages: List<String>,
     val messagesAvailable: Boolean,
+    /** Raison lisible du dernier échec de récupération des messages trafic (null si à jour). */
+    val messagesError: String? = null,
 )
 
 data class Velib(
