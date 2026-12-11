@@ -250,6 +250,18 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
                         )
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: HttpStatusException) {
+                        if (e.code == 404) {
+                            // PRIM répond 404 sur /general-message quand aucun canal d'info trafic n'est
+                            // rattaché à cette ligne (fréquent sur des lignes de métro) : ce n'est pas une
+                            // panne, juste l'absence de perturbation à signaler pour cette ligne précise.
+                            val cur = target.value.value
+                            if (cur != null) target.value = target.value.copy(
+                                value = cur.copy(messages = emptyList(), messagesAvailable = true, messagesError = null),
+                            )
+                        } else {
+                            setGmError(describe(e))
+                        }
                     } catch (e: Exception) {
                         // Les horaires restent affichés même si les messages trafic échouent ; on garde
                         // la raison précise (au lieu d'un "indisponible" muet) pour pouvoir diagnostiquer.
