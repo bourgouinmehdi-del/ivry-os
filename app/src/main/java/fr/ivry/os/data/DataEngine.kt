@@ -233,8 +233,14 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
                 }
                 val prefs = settings.prefs.first()
                 val line = lineRefOf(prefs)
-                if (prefs.proxyUrl.isNotBlank() && line.isNotBlank()) {
-                    try {
+                fun setGmError(reason: String) {
+                    val cur = target.value.value
+                    if (cur != null) target.value = target.value.copy(value = cur.copy(messagesAvailable = false, messagesError = reason))
+                }
+                when {
+                    prefs.proxyUrl.isBlank() -> setGmError("Proxy PRIM non configuré")
+                    line.isBlank() -> setGmError("Ligne (trafic) non configurée dans Paramètres")
+                    else -> try {
                         val text = Http.get(Sources.generalMessageUrl(prefs.proxyUrl, line), headers(prefs))
                         cache.write(gmKey, text)
                         val messages = Sources.parseMessages(text)
@@ -247,10 +253,7 @@ class DataEngine(context: Context, private val settings: SettingsRepo, private v
                     } catch (e: Exception) {
                         // Les horaires restent affichés même si les messages trafic échouent ; on garde
                         // la raison précise (au lieu d'un "indisponible" muet) pour pouvoir diagnostiquer.
-                        val cur = target.value.value
-                        if (cur != null) target.value = target.value.copy(
-                            value = cur.copy(messagesAvailable = false, messagesError = describe(e)),
-                        )
+                        setGmError(describe(e))
                     }
                 }
                 val wait = if (idle.value) 3 * MIN else 60 * SEC
