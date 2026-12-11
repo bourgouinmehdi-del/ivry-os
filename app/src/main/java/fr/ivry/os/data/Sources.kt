@@ -105,8 +105,11 @@ object Sources {
         if (r.startsWith("STIF:")) return if (r.endsWith(":")) r else "$r:"
         val digits = r.substringAfterLast(':').filter { it.isDigit() }
         if (digits.isEmpty()) return r
-        // IDFM : zones d'arrêt (gares, stations) sur 5 chiffres au plus, quais sur 6 chiffres (4xxxxx)
-        return if (r.contains("monomodalStopPlace", true) || r.contains("StopArea", true) || digits.length <= 5)
+        // Doc PRIM : « IDFM:monomodalStopPlace:<id> » = zone de lieu → STIF:StopArea:SP:<id>:
+        // « IDFM:<id> » = arrêt physique (quai, ZDEr) → STIF:StopPoint:Q:<id>:, quel que soit
+        // le nombre de chiffres (ex. IDFM:22092 = quai Châtelet). PRIM rejette désormais un quai
+        // passé en StopArea (« identifiants inconnus »).
+        return if (r.contains("monomodalStopPlace", true) || r.contains("StopArea", true))
             "STIF:StopArea:SP:$digits:" else "STIF:StopPoint:Q:$digits:"
     }
 
@@ -130,9 +133,14 @@ object Sources {
         val words = filter.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         val excludes = words.filter { it.startsWith("!") }.map { it.drop(1).trim() }.filter { it.isNotEmpty() }
         val keywords = words.filterNot { it.startsWith("!") }
-        val visits = root.getJSONObject("Siri").getJSONObject("ServiceDelivery")
+        val delivery = root.getJSONObject("Siri").getJSONObject("ServiceDelivery")
             .getJSONArray("StopMonitoringDelivery").getJSONObject(0)
-            .optJSONArray("MonitoredStopVisit") ?: JSONArray()
+        // PRIM répond 200 même quand l'arrêt est refusé : l'erreur est dans ErrorCondition.
+        delivery.optJSONObject("ErrorCondition")?.let { ec ->
+            val txt = ec.optJSONObject("ErrorInformation")?.optString("ErrorText")?.ifBlank { null }
+            throw IllegalStateException("PRIM : ${txt ?: "arrêt refusé"}")
+        }
+        val visits = delivery.optJSONArray("MonitoredStopVisit") ?: JSONArray()
 
         val now = System.currentTimeMillis()
         val deps = ArrayList<Departure>()
